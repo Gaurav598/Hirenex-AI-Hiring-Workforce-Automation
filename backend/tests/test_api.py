@@ -15,7 +15,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TMP_DB.name}"
 from fastapi.testclient import TestClient  # noqa: E402
 from app.call_sync import apply_hunar_call_payload  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.db import SessionLocal  # noqa: E402
+from app.db import SessionLocal, engine  # noqa: E402
 from app.job_parser import canonicalize_city, parse_job_description  # noqa: E402
 from app.main import app  # noqa: E402
 from app.messaging import deliver_channel_detailed  # noqa: E402
@@ -34,8 +34,11 @@ class HirynexApiTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.cm.__exit__(None, None, None)
-        if os.path.exists(_TMP_DB.name):
-            os.remove(_TMP_DB.name)
+        engine.dispose()
+        for suffix in ("", "-wal", "-shm"):
+            path = f"{_TMP_DB.name}{suffix}"
+            if os.path.exists(path):
+                os.remove(path)
 
     def test_security_helpers(self) -> None:
         self.assertEqual(normalize_phone("9876543210"), "+919876543210")

@@ -55,7 +55,7 @@ _ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
 def ensure_schema_columns() -> None:
     """Ensure newly introduced additive columns exist on older SQLite/Postgres databases."""
     inspector = inspect(engine)
-    existing_tables = set(inspector.get_tables_names() if hasattr(inspector, "get_tables_names") else inspector.get_table_names())
+    existing_tables = set(inspector.get_table_names())
     with engine.begin() as conn:
         for table_name, columns in _ADDITIVE_COLUMNS.items():
             if table_name not in existing_tables:
