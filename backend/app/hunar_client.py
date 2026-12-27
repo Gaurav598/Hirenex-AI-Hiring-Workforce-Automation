@@ -5,7 +5,9 @@ from fastapi import HTTPException
 
 from app.config import settings
 
-HUNAR_BASE = settings.hunar_api_base.rstrip("/")
+
+def _base_url() -> str:
+    return settings.hunar_api_base.rstrip("/")
 
 
 def _headers() -> dict[str, str]:
@@ -18,9 +20,15 @@ def _headers() -> dict[str, str]:
 
 
 async def hunar_request(method: str, path: str, **kwargs: Any) -> Any:
-    url = f"{HUNAR_BASE}{path}"
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        response = await client.request(method, url, headers=_headers(), **kwargs)
+    url = f"{_base_url()}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.request(method, url, headers=_headers(), **kwargs)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail=f"Hunar Voice API timed out on {path}") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Hunar Voice API unreachable: {exc}") from exc
+
     if response.status_code >= 400:
         raise HTTPException(
             status_code=response.status_code,
@@ -28,7 +36,10 @@ async def hunar_request(method: str, path: str, **kwargs: Any) -> Any:
         )
     if not response.content:
         return None
-    return response.json()
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Invalid JSON returned by Hunar API on {path}") from exc
 
 
 async def list_agents(page: int = 1, page_size: int = 50) -> Any:

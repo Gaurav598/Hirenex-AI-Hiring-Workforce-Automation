@@ -33,7 +33,7 @@ async def list_hunar_agents():
 async def create_local_agent(payload: AgentCreate, db: Session = Depends(get_db)):
     base = template_for(payload.kind)
     if payload.name:
-        base["name"] = payload.name[:64]
+        base["name"] = payload.name.strip()[:64]
     base["language"] = payload.language
     base["voice_persona"] = payload.voice_persona
     if payload.objective:
@@ -47,7 +47,7 @@ async def create_local_agent(payload: AgentCreate, db: Session = Depends(get_db)
     if payload.result_schema:
         base["result_schema"] = payload.result_schema
     remote = await hunar_client.create_agent(base)
-    hunar_id = str(remote.get("id") or "")
+    hunar_id = str((remote or {}).get("id") or "")
     row = VoiceAgent(
         hunar_agent_id=hunar_id,
         name=base["name"],
@@ -56,7 +56,7 @@ async def create_local_agent(payload: AgentCreate, db: Session = Depends(get_db)
         voice_persona=base["voice_persona"],
         objective=base["objective"],
         result_schema=base["result_schema"],
-        raw=remote,
+        raw=remote or {},
     )
     db.add(row)
     db.commit()
@@ -71,5 +71,8 @@ async def get_agent(agent_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Agent not found")
     remote = None
     if row.hunar_agent_id:
-        remote = await hunar_client.get_agent(row.hunar_agent_id)
+        try:
+            remote = await hunar_client.get_agent(row.hunar_agent_id)
+        except HTTPException:
+            remote = None
     return {**agent_out(row), "hunar": remote}
