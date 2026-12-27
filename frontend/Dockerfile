@@ -3,7 +3,7 @@
 # ===================================================
 
 # 1. Base image
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
@@ -25,7 +25,7 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
-RUN npm run build
+RUN npm run build && mkdir -p /app/public
 
 # 4. Production Runner (Minimal lightweight runtime)
 FROM base AS runner

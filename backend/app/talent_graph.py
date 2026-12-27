@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 DEMO_PEOPLE: list[dict[str, Any]] = [
@@ -231,28 +232,53 @@ DEMO_PEOPLE: list[dict[str, Any]] = [
 ]
 
 
-def score_person(person: dict[str, Any], parsed_jd: dict[str, Any]) -> float:
+def _word_match(blob: str, term: str) -> bool:
+    if not term:
+        return False
+    return bool(re.search(r"\b" + re.escape(term.lower()) + r"\b", blob))
+
+
+def score_person_detailed(person: dict[str, Any], parsed_jd: dict[str, Any]) -> tuple[float, list[str]]:
     score = 10.0
-    blob = " ".join(
-        [
-            person.get("headline", ""),
-            person.get("location", ""),
-            " ".join(person.get("skills") or []),
-        ]
-    ).lower()
-    title = (parsed_jd.get("title_guess") or "").lower()
-    if title and title in blob:
+    reasons: list[str] = []
+    headline = (person.get("headline") or "").lower()
+    location = (person.get("location") or "").lower()
+    skills_list = [s.lower() for s in (person.get("skills") or [])]
+    blob = " ".join([headline, location, " ".join(skills_list)])
+
+    title = (parsed_jd.get("title_guess") or "").strip().lower()
+    if title and (title in headline or all(_word_match(headline, tok) for tok in title.split() if len(tok) > 2)):
         score += 40
-    for skill in parsed_jd.get("skills") or []:
-        if skill.lower() in blob:
-            score += 8
-    loc = (parsed_jd.get("location_guess") or "").lower()
-    if loc and loc in (person.get("location") or "").lower():
+        reasons.append(f"Role match: {parsed_jd.get('title_guess')}")
+    elif any(_word_match(headline, mh) for mh in (parsed_jd.get("must_haves") or [])):
+        score += 28
+        reasons.append("Related role title")
+
+    loc = (parsed_jd.get("location_guess") or "").strip().lower()
+    if loc and loc in location:
         score += 20
-    for lang in parsed_jd.get("languages") or []:
-        if lang.lower() in blob:
-            score += 5
+        reasons.append(f"Location: {person.get('location')}")
+
+    matched_skills = [skill for skill in (parsed_jd.get("skills") or []) if _word_match(blob, skill)]
+    if matched_skills:
+        score += min(len(matched_skills) * 8, 24)
+        reasons.append(f"Skills: {', '.join(matched_skills[:4])}")
+
+    matched_langs = [lang for lang in (parsed_jd.get("languages") or []) if _word_match(blob, lang)]
+    if matched_langs:
+        score += min(len(matched_langs) * 4, 8)
+        reasons.append(f"Languages: {', '.join(l.title() for l in matched_langs[:3])}")
+
+    keyword_hits = 0
     for keyword in (parsed_jd.get("keywords") or [])[:12]:
-        if keyword.lower() in blob:
-            score += 1.5
-    return round(min(score, 99), 1)
+        if keyword not in matched_skills and keyword not in matched_langs and _word_match(blob, keyword):
+            keyword_hits += 1
+    if keyword_hits:
+        score += min(keyword_hits * 1.5, 6)
+
+    return round(min(score, 99.0), 1), reasons
+
+
+def score_person(person: dict[str, Any], parsed_jd: dict[str, Any]) -> float:
+    score, _ = score_person_detailed(person, parsed_jd)
+    return score

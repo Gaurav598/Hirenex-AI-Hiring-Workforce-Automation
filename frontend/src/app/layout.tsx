@@ -32,7 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <AppNav />
         <main className="relative mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
         <footer className="border-t border-border bg-white py-4 text-center text-xs text-slate-500">
-          Hirynex · Hiring and workforce prototype · API key stays server-side
+          Hirynex v2.0 · AI hiring and workforce automation · Server-side secrets stay protected
         </footer>
         <Toaster theme="light" />
       </body>
