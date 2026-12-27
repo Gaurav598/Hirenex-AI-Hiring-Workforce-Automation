@@ -105,7 +105,7 @@ export default function HomePage() {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Backend offline — start API on :8001</p>
+          <p className="text-sm text-slate-500">Backend offline — start API on :8000</p>
         )}
         {status?.hunar_error ? <p className="mt-3 text-sm text-red-600">{status.hunar_error}</p> : null}
       </Panel>
